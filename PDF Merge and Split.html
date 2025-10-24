@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Tool - 切割与合并</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- PDF.js -->
+    <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.7.109/build/pdf.min.js"></script>
+    <!-- PDF-lib -->
+    <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <!-- FileSaver.js for downloading files -->
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1e40af',
+                        secondary: '#3b82f6',
+                        accent: '#60a5fa',
+                        light: '#dbeafe',
+                        dark: '#1e3a8a'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'glass': '0 8px 32px 0 rgba(31, 38, 135, 0.37)',
+                    },
+                    backgroundImage: {
+                        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .glass-effect {
+                @apply bg-white bg-opacity-20 backdrop-filter backdrop-blur-lg rounded-xl border border-white border-opacity-20 shadow-glass;
+            }
+            .btn-primary {
+                @apply bg-primary hover:bg-dark text-white font-medium py-2 px-4 rounded-lg transition-all duration-300 flex items-center justify-center gap-2;
+            }
+            .btn-secondary {
+                @apply bg-secondary hover:bg-accent text-white font-medium py-2 px-4 rounded-lg transition-all duration-300 flex items-center justify-center gap-2;
+            }
+            .btn-outline {
+                @apply border border-primary text-primary hover:bg-primary hover:text-white font-medium py-2 px-4 rounded-lg transition-all duration-300 flex items-center justify-center gap-2;
+            }
+            .input-field {
+                @apply bg-white bg-opacity-20 border border-white border-opacity-20 rounded-lg px-4 py-2 text-gray-800 placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-primary;
+            }
+            .tab-active {
+                @apply border-b-2 border-primary text-primary;
+            }
+            .tab-inactive {
+                @apply text-gray-600 hover:text-primary;
+            }
+            .page-thumbnail {
+                @apply border-2 border-transparent hover:border-primary cursor-pointer transition-all duration-300 rounded-md overflow-hidden;
+            }
+            .page-thumbnail-selected {
+                @apply border-2 border-primary;
+            }
+        }
+        
+        /* Custom Styles */
+        body {
+            background-image: url('https://p9-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/17ad2581b66147708b63774716555d5f~tplv-a9rns2rl98-image.image?rcl=2025102410450667DD5012B6A1B16D43A3&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1763865941&x-signature=wzrtZSgPkNvNpFgbPxlmpxV6ksY%3D');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+        
+        .dropzone {
+            border: 2px dashed rgba(255, 255, 255, 0.5);
+            transition: all 0.3s ease;
+        }
+        
+        .dropzone.active {
+            border-color: #3b82f6;
+            background-color: rgba(59, 130, 246, 0.1);
+        }
+        
+        .pdf-preview-container {
+            position: relative;
+            overflow: auto;
+            background-color: #f8fafc;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        
+        .pdf-page {
+            margin: 0 auto;
+            display: block;
+            margin-bottom: 1rem;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+        }
+        
+        .file-item {
+            transition: all 0.3s ease;
+        }
+        
+        .file-item:hover {
+            transform: translateY(-2px);
+        }
+        
+        .progress-bar {
+            height: 8px;
+            border-radius: 4px;
+            background-color: rgba(255, 255, 255, 0.2);
+            overflow: hidden;
+        }
+        
+        .progress-bar-fill {
+            height: 100%;
+            background-color: #3b82f6;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+        
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .animate-fadeIn {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .animate-pulse-slow {
+            animation: pulse 2s infinite;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: rgba(59, 130, 246, 0.5);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(59, 130, 246, 0.8);
+        }
+    </style>
+</head>
+<body class="font-sans text-gray-800">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row items-center justify-between mb-8 gap-4">
+            <div class="flex items-center gap-3">
+                <img src="https://p9-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/78cdd08c749e4f9f8c4074a721098c76~tplv-a9rns2rl98-image.image?rcl=2025102410450667DD5012B6A1B16D43A3&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1763865941&x-signature=4JLfqeD8zI6NoT0kAIBZclWhSzs%3D" alt="PDF Tool Logo" class="h-12 w-12">
+                <h1 class="text-3xl font-bold text-primary">PDF Tool</h1>
+            </div>
+            <p class="text-gray-600 text-center md:text-right">简单易用的PDF切割与合并工具</p>
+        </header>
+        
+        <!-- Main Content -->
+        <main class="glass-effect p-6 mb-8">
+            <!-- Tabs Navigation -->
+            <div class="flex border-b border-gray-200 mb-6">
+                <button id="split-tab" class="tab-active px-4 py-2 font-medium">
+                    <i class="fa fa-scissors mr-2"></i>切割PDF
+                </button>
+                <button id="merge-tab" class="tab-inactive px-4 py-2 font-medium">
+                    <i class="fa fa-files-o mr-2"></i>合并PDF
+                </button>
+            </div>
+            
+            <!-- Split PDF Section -->
+            <section id="split-section" class="animate-fadeIn">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Left Panel - Upload and Options -->
+                    <div class="lg:col-span-1">
+                        <div class="mb-6">
+                            <h2 class="text-xl font-semibold mb-4">上传PDF文件</h2>
+                            <div id="split-dropzone" class="dropzone rounded-lg p-8 text-center cursor-pointer">
+                                <input type="file" id="split-file-input" accept=".pdf" class="hidden">
+                                <img src="https://p3-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/a1d6ab0311214969b20f188380453cb1~tplv-a9rns2rl98-image.image?rcl=2025102410450667DD5012B6A1B16D43A3&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1763865942&x-signature=VI41DNehF7CwNMwEFQmxyYDTLWM%3D" alt="Upload Icon" class="w-16 h-16 mx-auto mb-4 opacity-70">
+                                <p class="mb-2">拖拽文件到此处或</p>
+                                <button id="split-upload-btn" class="btn-primary">
+                                    <i class="fa fa-upload"></i>选择文件
+                                </button>
+                            </div>
+                            <div id="split-file-info" class="mt-4 hidden">
+                                <div class="flex items-center justify-between bg-white bg-opacity-50 p-3 rounded-lg">
+                                    <div class="flex items-center">
+                                        <i class="fa fa-file-pdf-o text-red-500 text-xl mr-2"></i>
+                                        <div>
+                                            <p id="split-file-name" class="font-medium truncate max-w-xs"></p>
+                                            <p id="split-file-size" class="text-sm text-gray-600"></p>
+                                        </div>
+                                    </div>
+                                    <button id="split-remove-file" class="text-red-500 hover:text-red-700">
+                                        <i class="fa fa-times"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <h2 class="text-xl font-semibold mb-4">切割选项</h2>
+                            <div class="bg-white bg-opacity-50 p-4 rounded-lg">
+                                <div class="mb-4">
+                                    <label class="block text-gray-700 mb-2">切割方式</label>
+                                    <div class="flex flex-col gap-2">
+                                        <label class="flex items-center">
+                                            <input type="radio" name="split-type" value="range" checked class="mr-2">
+                                            <span>按页码范围</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="radio" name="split-type" value="pages" class="mr-2">
+                                            <span>按指定页数</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="radio" name="split-type" value="extract" class="mr-2">
+                                            <span>提取特定页面</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <!-- Range Option -->
+                                <div id="range-option" class="mb-4">
+                                    <label for="range-input" class="block text-gray-700 mb-2">页码范围 (例如: 1-5, 7-10)</label>
+                                    <input type="text" id="range-input" placeholder="输入页码范围" class="input-field w-full">
+                                </div>
+                                
+                                <!-- Pages Option -->
+                                <div id="pages-option" class="mb-4 hidden">
+                                    <label for="pages-input" class="block text-gray-700 mb-2">每页包含页数</label>
+                                    <input type="number" id="pages-input" min="1" value="1" class="input-field w-full">
+                                </div>
+                                
+                                <!-- Extract Option -->
+                                <div id="extract-option" class="mb-4 hidden">
+                                    <label for="extract-input" class="block text-gray-700 mb-2">提取页面 (例如: 1,3,5-7)</label>
+                                    <input type="text" id="extract-input" placeholder="输入要提取的页码" class="input-field w-full">
+                                </div>
+                                
+                                <button id="split-pdf-btn" class="btn-primary w-full" disabled>
+                                    <i class="fa fa-scissors"></i>切割PDF
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Right Panel - Preview and Results -->
+                    <div class="lg:col-span-2">
+                        <div class="mb-6">
+                            <h2 class="text-xl font-semibold mb-4">PDF预览</h2>
+                            <div id="split-preview-container" class="pdf-preview-container h-96 p-4 hidden">
+                                <div id="split-pdf-preview" class="w-full"></div>
+                            </div>
+                            <div id="split-no-preview" class="flex flex-col items-center justify-center h-96 bg-white bg-opacity-50 rounded-lg">
+                                <img src="https://p3-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/a1d6ab0311214969b20f188380453cb1~tplv-a9rns2rl98-image.image?rcl=2025102410450667DD5012B6A1B16D43A3&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1763865942&x-signature=VI41DNehF7CwNMwEFQmxyYDTLWM%3D" alt="Preview Icon" class="w-16 h-16 mb-4 opacity-50">
+                                <p class="text-gray-600">上传PDF文件后在此处预览</p>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <h2 class="text-xl font-semibold mb-4">切割结果</h2>
+                            <div id="split-results" class="hidden">
+                                <div id="split-progress" class="mb-4 hidden">
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm font-medium">处理进度</span>
+                                        <span id="split-progress-text" class="text-sm font-medium">0%</span>
+                                    </div>
+                                    <div class="progress-bar">
+                                        <div id="split-progress-fill" class="progress-bar-fill" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                                
+                                <div id="split-files-list" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                                    <!-- Split files will be added here -->
+                                </div>
+                            </div>
+                            <div id="split-no-results" class="flex flex-col items-center justify-center h-40 bg-white bg-opacity-50 rounded-lg">
+                                <p class="text-gray-600">切割后的文件将显示在这里</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Merge PDF Section -->
+            <section id="merge-section" class="hidden animate-fadeIn">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Left Panel - Upload and Options -->
+                    <div class="lg:col-span-1">
+                        <div class="mb-6">
+                            <h2 class="text-xl font-semibold mb-4">上传PDF文件</h2>
+                            <div id="merge-dropzone" class="dropzone rounded-lg p-8 text-center cursor-pointer">
+                                <input type="file" id="merge-file-input" accept=".pdf" multiple class="hidden">
+                                <img src="https://p3-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/a1d6ab0311214969b20f188380453cb1~tplv-a9rns2rl98-image.image?rcl=2025102410450667DD5012B6A1B16D43A3&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1763865942&x-signature=VI41DNehF7CwNMwEFQmxyYDTLWM%3D" alt="Upload Icon" class="w-16 h-16 mx-auto mb-4 opacity-70">
+                                <p class="mb-2">拖拽文件到此处或</p>
+                                <button id="merge-upload-btn" class="btn-primary">
+                                    <i class="fa fa-upload"></i>选择文件
+                                </button>
+                                <p class="text-sm text-gray-600 mt-2">支持多个PDF文件</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-6">
+                            <h2 class="text-xl font-semibold mb-4">已上传文件</h2>
+                            <div id="merge-files-list" class="bg-white bg-opacity-50 p-4 rounded-lg max-h-64 overflow-y-auto">
+                                <div id="merge-no-files" class="text-center py-4 text-gray-600">
+                                    暂无上传的文件
+                                </div>
+                                <!-- Merge files will be added here -->
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <div class="bg-white bg-opacity-50 p-4 rounded-lg">
+                                <div class="flex justify-between mb-4">
+                                    <button id="merge-clear-btn" class="btn-outline flex-1 mr-2" disabled>
+                                        <i class="fa fa-trash"></i>清空
+                                    </button>
+                                    <button id="merge-pdf-btn" class="btn-primary flex-1" disabled>
+                                        <i class="fa fa-files-o"></i>合并PDF
+                                    </button>
+                                </div>
+                                
+                                <div id="merge-progress" class="hidden">
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm font-medium">处理进度</span>
+                                        <span id="merge-progress-text" class="text-sm font-medium">0%</span>
+                                    </div>
+                                    <div class="progress-bar">
+                                        <div id="merge-progress-fill" class="progress-bar-fill" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                                
+                                <div id="merge-result" class="mt-4 hidden">
+                                    <div class="flex items-center justify-between bg-light p-3 rounded-lg">
+                                        <div class="flex items-center">
+                                            <i class="fa fa-file-pdf-o text-red-500 text-xl mr-2"></i>
+                                            <div>
+                                                <p class="font-medium">合并后的PDF</p>
+                                                <p id="merge-file-size" class="text-sm text-gray-600"></p>
+                                            </div>
+                                        </div>
+                                        <button id="merge-download-btn" class="btn-secondary">
+                                            <i class="fa fa-download"></i>下载
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Right Panel - Preview -->
+                    <div class="lg:col-span-2">
+                        <div class="mb-6">
+                            <h2 class="text-xl font-semibold mb-4">PDF预览</h2>
+                            <div id="merge-preview-container" class="pdf-preview-container h-96 p-4 hidden">
+                                <div id="merge-pdf-preview" class="w-full"></div>
+                            </div>
+                            <div id="merge-no-preview" class="flex flex-col items-center justify-center h-96 bg-white bg-opacity-50 rounded-lg">
+                                <img src="https://p3-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/a1d6ab0311214969b20f188380453cb1~tplv-a9rns2rl98-image.image?rcl=2025102410450667DD5012B6A1B16D43A3&rk3s=8e244e95&rrcfp=f06b921b&x-expires=1763865942&x-signature=VI41DNehF7CwNMwEFQmxyYDTLWM%3D" alt="Preview Icon" class="w-16 h-16 mb-4 opacity-50">
+                                <p class="text-gray-600">选择上传的文件进行预览</p>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <h2 class="text-xl font-semibold mb-4">页面缩略图</h2>
+                            <div id="merge-thumbnails-container" class="bg-white bg-opacity-50 p-4 rounded-lg hidden">
+                                <div id="merge-thumbnails" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
+                                    <!-- Thumbnails will be added here -->
+                                </div>
+                            </div>
+                            <div id="merge-no-thumbnails" class="flex flex-col items-center justify-center h-40 bg-white bg-opacity-50 rounded-lg">
+                                <p class="text-gray-600">选择文件查看页面缩略图</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        
+        <!-- Footer -->
+        <footer class="text-center text-gray-600 text-sm">
+            <p>© 2025 PDF Tool - 简单易用的PDF切割与合并工具</p>
+            <p class="mt-2">本工具在浏览器中运行，所有文件处理均在本地完成，不会上传至服务器</p>
+        </footer>
+    </div>
+    
+    <!-- JavaScript -->
+    <script>
+        // Global variables
+        let splitPdfFile = null;
+        let splitPdfDoc = null;
+        let mergePdfFiles = [];
+        let mergePdfDocs = [];
+        let currentMergePreviewIndex = -1;
+        let mergedPdfBytes = null;
+        
+        // DOM Elements
+        const splitTab = document.getElementById('split-tab');
+        const mergeTab = document.getElementById('merge-tab');
+        const splitSection = document.getElementById('split-section');
+        const mergeSection = document.getElementById('merge-section');
+        
+        // Split PDF Elements
+        const splitDropzone = document.getElementById('split-dropzone');
+        const splitFileInput = document.getElementById('split-file-input');
+        const splitUploadBtn = document.getElementById('split-upload-btn');
+        const splitFileInfo = document.getElementById('split-file-info');
+        const splitFileName = document.getElementById('split-file-name');
+        const splitFileSize = document.getElementById('split-file-size');
+        const splitRemoveFile = document.getElementById('split-remove-file');
+        const splitPreviewContainer = document.getElementById('split-preview-container');
+        const splitPdfPreview = document.getElementById('split-pdf-preview');
+        const splitNoPreview = document.getElementById('split-no-preview');
+        const splitResults = document.getElementById('split-results');
+        const splitNoResults = document.getElementById('split-no-results');
+        const splitProgress = document.getElementById('split-progress');
+        const splitProgressText = document.getElementById('split-progress-text');
+        const splitProgressFill = document.getElementById('split-progress-fill');
+        const splitFilesList = document.getElementById('split-files-list');
+        const splitPdfBtn = document.getElementById('split-pdf-btn');
+        
+        // Split Options
+        const splitTypeRadios = document.querySelectorAll('input[name="split-type"]');
+        const rangeOption = document.getElementById('range-option');
+        const pagesOption = document.getElementById('pages-option');
+        const extractOption = document.getElementById('extract-option');
+        const rangeInput = document.getElementById('range-input');
+        const pagesInput = document.getElementById('pages-input');
+        const extractInput = document.getElementById('extract-input');
+        
+        // Merge PDF Elements
+        const mergeDropzone = document.getElementById('merge-dropzone');
+        const mergeFileInput = document.getElementById('merge-file-input');
+        const mergeUploadBtn = document.getElementById('merge-upload-btn');
+        const mergeFilesList = document.getElementById('merge-files-list');
+        const mergeNoFiles = document.getElementById('merge-no-files');
+        const mergeClearBtn = document.getElementById('merge-clear-btn');
+        const mergePdfBtn = document.getElementById('merge-pdf-btn');
+        const mergeProgress = document.getElementById('merge-progress');
+        const mergeProgressText = document.getElementById('merge-progress-text');
+        const mergeProgressFill = document.getElementById('merge-progress-fill');
+        const mergeResult = document.getElementById('merge-result');
+        const mergeFileSize = document.getElementById('merge-file-size');
+        const mergeDownloadBtn = document.getElementById('merge-download-btn');
+        const mergePreviewContainer = document.getElementById('merge-preview-container');
+        const mergePdfPreview = document.getElementById('merge-pdf-preview');
+        const mergeNoPreview = document.getElementById('merge-no-preview');
+        const mergeThumbnailsContainer = document.getElementById('merge-thumbnails-container');
+        const mergeThumbnails = document.getElementById('merge-thumbnails');
+        const mergeNoThumbnails = document.getElementById('merge-no-thumbnails');
+        
+        // Initialize PDF.js
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.7.109/build/pdf.worker.min.js';
+        
+        // Tab Switching
+        splitTab.addEventListener('click', () => {
+            splitTab.classList.remove('tab-inactive');
+            splitTab.classList.add('tab-active');
+            mergeTab.classList.remove('tab-active');
+            mergeTab.classList.add('tab-inactive');
+            splitSection.classList.remove('hidden');
+            mergeSection.classList.add('hidden');
+        });
+        
+        mergeTab.addEventListener('click', () => {
+            mergeTab.classList.remove('tab-inactive');
+            mergeTab.classList.add('tab-active');
+            splitTab.classList.remove('tab-active');
+            splitTab.classList.add('tab-inactive');
+            mergeSection.classList.remove('hidden');
+            splitSection.classList.add('hidden');
+        });
+        
+        // Split PDF Functionality
+        splitUploadBtn.addEventListener('click', () => {
+            splitFileInput.click();
+        });
+        
+        splitFileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleSplitFileUpload(e.target.files[0]);
+            }
+        });
+        
+        splitRemoveFile.addEventListener('click', () => {
+            splitPdfFile = null;
+            splitPdfDoc = null;
+            splitFileInfo.classList.add('hidden');
+            splitPreviewContainer.classList.add('hidden');
+            splitNoPreview.classList.remove('hidden');
+            splitResults.classList.add('hidden');
+            splitNoResults.classList.remove('hidden');
+            splitPdfBtn.disabled = true;
+            splitPdfPreview.innerHTML = '';
+        });
+        
+        // Drag and Drop for Split
+        splitDropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            splitDropzone.classList.add('active');
+        });
+        
+        splitDropzone.addEventListener('dragleave', () => {
+            splitDropzone.classList.remove('active');
+        });
+        
+        splitDropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            splitDropzone.classList.remove('active');
+            if (e.dataTransfer.files.length > 0) {
+                handleSplitFileUpload(e.dataTransfer.files[0]);
+            }
+        });
+        
+        // Split Type Options
+        splitTypeRadios.forEach(radio => {
+            radio.addEventListener('change', () => {
+                const value = radio.value;
+                rangeOption.classList.toggle('hidden', value !== 'range');
+                pagesOption.classList.toggle('hidden', value !== 'pages');
+                extractOption.classList.toggle('hidden', value !== 'extract');
+            });
+        });
+        
+        // Handle Split File Upload
+        function handleSplitFileUpload(file) {
+            if (file.type !== 'application/pdf') {
+                alert('请上传PDF文件');
+                return;
+            }
+            
+            splitPdfFile = file;
+            splitFileName.textContent = file.name;
+            splitFileSize.textContent = formatFileSize(file.size);
+            splitFileInfo.classList.remove('hidden');
+            
+            // Show preview
+            splitNoPreview.classList.add('hidden');
+            splitPreviewContainer.classList.remove('hidden');
+            
+            // Render PDF preview
+            renderPdfPreview(file, splitPdfPreview);
+            
+            // Enable split button
+            splitPdfBtn.disabled = false;
+        }
+        
+        // Render PDF Preview
+        async function renderPdfPreview(file, container) {
+            container.innerHTML = '';
+            
+            const fileReader = new FileReader();
+            fileReader.onload = async function() {
+                const typedArray = new Uint8Array(this.result);
+                
+                try {
+                    const pdfDoc = await pdfjsLib.getDocument(typedArray).promise;
+                    
+                    // For split, store the pdfDoc
+                    if (container === splitPdfPreview) {
+                        splitPdfDoc = pdfDoc;
+                    }
+                    
+                    // Render first page for preview
+                    const page = await pdfDoc.getPage(1);
+                    const viewport = page.getViewport({ scale: 1.0 });
+                    
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d');
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+                    canvas.className = 'pdf-page';
+                    
+                    const renderContext = {
+                        canvasContext: context,
+                        viewport: viewport
+                    };
+                    
+                    await page.render(renderContext).promise;
+                    container.appendChild(canvas);
+                    
+                    // If this is for merge preview, render all pages
+                    if (container === mergePdfPreview && currentMergePreviewIndex >= 0) {
+                        renderMergeThumbnails(currentMergePreviewIndex);
+                    }
+                } catch (error) {
+                    console.error('Error rendering PDF:', error);
+                    container.innerHTML = '<p class="text-red-500 text-center py-4">无法预览PDF文件</p>';
+                }
+            };
+            
+            fileReader.readAsArrayBuffer(file);
+        }
+        
+        // Split PDF Button
+        splitPdfBtn.addEventListener('click', async () => {
+            if (!splitPdfFile || !splitPdfDoc) return;
+            
+            const splitType = document.querySelector('input[name="split-type"]:checked').value;
+            let pages = [];
+            const totalPages = splitPdfDoc.numPages;
+            
+            try {
+                switch (splitType) {
+                    case 'range':
+                        pages = parseRangeInput(rangeInput.value, totalPages);
+                        break;
+                    case 'pages':
+                        const pagesPerFile = parseInt(pagesInput.value);
+                        if (isNaN(pagesPerFile) || pagesPerFile < 1) {
+                            alert('请输入有效的页数');
+                            return;
+                        }
+                        pages = splitByPages(totalPages, pagesPerFile);
+                        break;
+                    case 'extract':
+                        pages = parseExtractInput(extractInput.value, totalPages);
+                        break;
+                }
+                
+                if (pages.length === 0) {
+                    alert('请输入有效的页码');
+                    return;
+                }
+                
+                // Show progress
+                splitNoResults.classList.add('hidden');
+                splitResults.classList.remove('hidden');
+                splitProgress.classList.remove('hidden');
+                splitFilesList.innerHTML = '';
+                
+                // Split PDF
+                await splitPdf(pages);
+            } catch (error) {
+                console.error('Error splitting PDF:', error);
+                alert('切割PDF时出错');
+                splitProgress.classList.add('hidden');
+            }
+        });
+        
+        // Parse Range Input (e.g., "1-5,7-10")
+        function parseRangeInput(input, totalPages) {
+            const ranges = input.split(',').map(range => range.trim());
+            const pages = [];
+            
+            ranges.forEach(range => {
+                if (range.includes('-')) {
+                    const [start, end] = range.split('-').map(Number);
+                    const s = Math.max(1, Math.min(start, totalPages));
+                    const e = Math.max(1, Math.min(end, totalPages));
+                    
+                    if (s <= e) {
+                        for (let i = s; i <= e; i++) {
+                            pages.push(i);
+                        }
+                    }
+                } else {
+                    const page = parseInt(range);
+                    if (!isNaN(page) && page >= 1 && page <= totalPages) {
+                        pages.push(page);
+                    }
+                }
+            });
+            
+            return pages;
+        }
+        
+        // Split by Pages (e.g., 2 pages per file)
+        function splitByPages(totalPages, pagesPerFile) {
+            const pages = [];
+            let currentPage = 1;
+            
+            while (currentPage <= totalPages) {
+                const endPage = Math.min(currentPage + pagesPerFile - 1, totalPages);
+                const range = [];
+                
+                for (let i = currentPage; i <= endPage; i++) {
+                    range.push(i);
+                }
+                
+                pages.push(range);
+                currentPage = endPage + 1;
+            }
+            
+            return pages;
+        }
+        
+        // Parse Extract Input (e.g., "1,3,5-7")
+        function parseExtractInput(input, totalPages) {
+            return parseRangeInput(input, totalPages);
+        }
+        
+        // Split PDF using pdf-lib
+        async function splitPdf(pages) {
+            const fileArrayBuffer = await readFileAsArrayBuffer(splitPdfFile);
+            const pdfDoc = await PDFLib.PDFDocument.load(fileArrayBuffer);
+            
+            const totalOperations = pages.length;
+            let completedOperations = 0;
+            
+            for (const pageRange of pages) {
+                try {
+                    // Create a new PDF document
+                    const newPdfDoc = await PDFLib.PDFDocument.create();
+                    
+                    // Copy pages from the original document
+                    const pagesToCopy = await newPdfDoc.copyPages(pdfDoc, pageRange);
+                    pagesToCopy.forEach(page => {
+                        newPdfDoc.addPage(page);
+                    });
+                    
+                    // Save the new PDF
+                    const pdfBytes = await newPdfDoc.save();
+                    
+                    // Create a download link
+                    const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+                    const url = URL.createObjectURL(blob);
+                    
+                    // Create file name
+                    let fileName = splitPdfFile.name.replace(/\.pdf$/, '');
+                    if (pageRange.length === 1) {
+                        fileName += `_page_${pageRange[0]}.pdf`;
+                    } else {
+                        fileName += `_pages_${pageRange[0]}-${pageRange[pageRange.length - 1]}.pdf`;
+                    }
+                    
+                    // Add to results
+                    const fileItem = document.createElement('div');
+                    fileItem.className = 'file-item bg-white bg-opacity-50 p-3 rounded-lg';
+                    fileItem.innerHTML = `
+                        <div class="flex items-center">
+                            <i class="fa fa-file-pdf-o text-red-500 text-xl mr-2"></i>
+                            <div class="flex-1">
+                                <p class="font-medium truncate">${fileName}</p>
+                                <p class="text-sm text-gray-600">${formatFileSize(blob.size)}</p>
+                            </div>
+                            <a href="${url}" download="${fileName}" class="btn-secondary">
+                                <i class="fa fa-download"></i>
+                            </a>
+                        </div>
+                    `;
+                    splitFilesList.appendChild(fileItem);
+                    
+                    // Update progress
+                    completedOperations++;
+                    updateSplitProgress(completedOperations / totalOperations);
+                } catch (error) {
+                    console.error('Error creating split PDF:', error);
+                }
+            }
+            
+            // Hide progress
+            setTimeout(() => {
+                splitProgress.classList.add('hidden');
+            }, 500);
+        }
+        
+        // Update Split Progress
+        function updateSplitProgress(progress) {
+            const percentage = Math.round(progress * 100);
+            splitProgressText.textContent = `${percentage}%`;
+            splitProgressFill.style.width = `${percentage}%`;
+        }
+        
+        // Merge PDF Functionality
+        mergeUploadBtn.addEventListener('click', () => {
+            mergeFileInput.click();
+        });
+        
+        mergeFileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleMergeFilesUpload(e.target.files);
+            }
+        });
+        
+        mergeClearBtn.addEventListener('click', () => {
+            mergePdfFiles = [];
+            mergePdfDocs = [];
+            currentMergePreviewIndex = -1;
+            updateMergeFilesList();
+            mergePreviewContainer.classList.add('hidden');
+            mergeNoPreview.classList.remove('hidden');
+            mergeThumbnailsContainer.classList.add('hidden');
+            mergeNoThumbnails.classList.remove('hidden');
+            mergeResult.classList.add('hidden');
+            mergePdfBtn.disabled = true;
+            mergeClearBtn.disabled = true;
+            mergePdfPreview.innerHTML = '';
+            mergeThumbnails.innerHTML = '';
+        });
+        
+        // Drag and Drop for Merge
+        mergeDropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            mergeDropzone.classList.add('active');
+        });
+        
+        mergeDropzone.addEventListener('dragleave', () => {
+            mergeDropzone.classList.remove('active');
+        });
+        
+        mergeDropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            mergeDropzone.classList.remove('active');
+            if (e.dataTransfer.files.length > 0) {
+                handleMergeFilesUpload(e.dataTransfer.files);
+            }
+        });
+        
+        // Handle Merge Files Upload
+        function handleMergeFilesUpload(files) {
+            for (const file of files) {
+                if (file.type !== 'application/pdf') {
+                    alert(`跳过非PDF文件: ${file.name}`);
+                    continue;
+                }
+                
+                // Check if file already exists
+                if (mergePdfFiles.some(existing => existing.name === file.name && existing.size === file.size)) {
+                    continue;
+                }
+                
+                mergePdfFiles.push(file);
+            }
+            
+            updateMergeFilesList();
+            loadMergePdfDocs();
+        }
+        
+        // Update Merge Files List
+        function updateMergeFilesList() {
+            if (mergePdfFiles.length === 0) {
+                mergeNoFiles.classList.remove('hidden');
+                mergeFilesList.innerHTML = '';
+                mergeFilesList.appendChild(mergeNoFiles);
+                return;
+            }
+            
+            mergeNoFiles.classList.add('hidden');
+            mergeFilesList.innerHTML = '';
+            
+            mergePdfFiles.forEach((file, index) => {
+                const fileItem = document.createElement('div');
+                fileItem.className = 'file-item flex items-center justify-between bg-light p-3 rounded-lg mb-2';
+                fileItem.innerHTML = `
+                    <div class="flex items-center cursor-pointer hover:text-primary" data-index="${index}">
+                        <i class="fa fa-file-pdf-o text-red-500 text-xl mr-2"></i>
+                        <div>
+                            <p class="font-medium truncate max-w-xs">${file.name}</p>
+                            <p class="text-sm text-gray-600">${formatFileSize(file.size)}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center">
+                        <button class="text-gray-500 hover:text-primary mr-3 move-up" data-index="${index}">
+                            <i class="fa fa-arrow-up"></i>
+                        </button>
+                        <button class="text-gray-500 hover:text-primary mr-3 move-down" data-index="${index}">
+                            <i class="fa fa-arrow-down"></i>
+                        </button>
+                        <button class="text-red-500 hover:text-red-700 remove-file" data-index="${index}">
+                            <i class="fa fa-times"></i>
+                        </button>
+                    </div>
+                `;
+                mergeFilesList.appendChild(fileItem);
+                
+                // Add event listeners
+                const previewBtn = fileItem.querySelector('.flex.items-center.cursor-pointer');
+                previewBtn.addEventListener('click', () => {
+                    currentMergePreviewIndex = index;
+                    previewMergeFile(index);
+                });
+                
+                const moveUpBtn = fileItem.querySelector('.move-up');
+                moveUpBtn.addEventListener('click', () => {
+                    moveMergeFile(index, -1);
+                });
+                
+                const moveDownBtn = fileItem.querySelector('.move-down');
+                moveDownBtn.addEventListener('click', () => {
+                    moveMergeFile(index, 1);
+                });
+                
+                const removeBtn = fileItem.querySelector('.remove-file');
+                removeBtn.addEventListener('click', () => {
+                    removeMergeFile(index);
+                });
+                
+                // Disable move buttons if at the edge
+                if (index === 0) {
+                    moveUpBtn.disabled = true;
+                    moveUpBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+                
+                if (index === mergePdfFiles.length - 1) {
+                    moveDownBtn.disabled = true;
+                    moveDownBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+            });
+            
+            // Enable/disable buttons
+            mergePdfBtn.disabled = mergePdfFiles.length < 2;
+            mergeClearBtn.disabled = mergePdfFiles.length === 0;
+        }
+        
+        // Load Merge PDF Docs
+        async function loadMergePdfDocs() {
+            mergePdfDocs = [];
+            
+            for (const file of mergePdfFiles) {
+                try {
+                    const fileArrayBuffer = await readFileAsArrayBuffer(file);
+                    const pdfDoc = await PDFLib.PDFDocument.load(fileArrayBuffer);
+                    mergePdfDocs.push(pdfDoc);
+                } catch (error) {
+                    console.error('Error loading PDF for merge:', error);
+                }
+            }
+        }
+        
+        // Preview Merge File
+        function previewMergeFile(index) {
+            if (index < 0 || index >= mergePdfFiles.length) return;
+            
+            const file = mergePdfFiles[index];
+            
+            // Show preview
+            mergeNoPreview.classList.add('hidden');
+            mergePreviewContainer.classList.remove('hidden');
+            mergeNoThumbnails.classList.add('hidden');
+            mergeThumbnailsContainer.classList.remove('hidden');
+            
+            // Render PDF preview
+            renderPdfPreview(file, mergePdfPreview);
+        }
+        
+        // Render Merge Thumbnails
+        async function renderMergeThumbnails(index) {
+            if (index < 0 || index >= mergePdfFiles.length) return;
+            
+            mergeThumbnails.innerHTML = '';
+            
+            const file = mergePdfFiles[index];
+            const fileArrayBuffer = await readFileAsArrayBuffer(file);
+            const pdfDoc = await pdfjsLib.getDocument(fileArrayBuffer).promise;
+            
+            const totalPages = pdfDoc.numPages;
+            
+            for (let i = 1; i <= totalPages; i++) {
+                try {
+                    const page = await pdfDoc.getPage(i);
+                    const viewport = page.getViewport({ scale: 0.3 });
+                    
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d');
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+                    canvas.className = 'page-thumbnail w-full';
+                    canvas.title = `第 ${i} 页`;
+                    
+                    const renderContext = {
+                        canvasContext: context,
+                        viewport: viewport
+                    };
+                    
+                    await page.render(renderContext).promise;
+                    mergeThumbnails.appendChild(canvas);
+                    
+                    // Add click event to show larger preview
+                    canvas.addEventListener('click', () => {
+                        renderMergePagePreview(pdfDoc, i);
+                    });
+                } catch (error) {
+                    console.error('Error rendering thumbnail:', error);
+                }
+            }
+        }
+        
+        // Render Merge Page Preview
+        async function renderMergePagePreview(pdfDoc, pageNumber) {
+            mergePdfPreview.innerHTML = '';
+            
+            try {
+                const page = await pdfDoc.getPage(pageNumber);
+                const viewport = page.getViewport({ scale: 1.0 });
+                
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                canvas.className = 'pdf-page';
+                
+                const renderContext = {
+                    canvasContext: context,
+                    viewport: viewport
+                };
+                
+                await page.render(renderContext).promise;
+                mergePdfPreview.appendChild(canvas);
+                
+                // Scroll to preview
+                mergePreviewContainer.scrollTop = 0;
+            } catch (error) {
+                console.error('Error rendering page preview:', error);
+                mergePdfPreview.innerHTML = '<p class="text-red-500 text-center py-4">无法预览此页面</p>';
+            }
+        }
+        
+        // Move Merge File
+        function moveMergeFile(index, direction) {
+            const newIndex = index + direction;
+            
+            if (newIndex < 0 || newIndex >= mergePdfFiles.length) return;
+            
+            // Swap files
+            [mergePdfFiles[index], mergePdfFiles[newIndex]] = [mergePdfFiles[newIndex], mergePdfFiles[index]];
+            
+            // If the moved file was the current preview, update the preview
+            if (currentMergePreviewIndex === index) {
+                currentMergePreviewIndex = newIndex;
+                previewMergeFile(newIndex);
+            } else if (currentMergePreviewIndex === newIndex) {
+                currentMergePreviewIndex = index;
+                previewMergeFile(index);
+            }
+            
+            // Reload PDF docs
+            loadMergePdfDocs();
+            
+            // Update the list
+            updateMergeFilesList();
+        }
+        
+        // Remove Merge File
+        function removeMergeFile(index) {
+            mergePdfFiles.splice(index, 1);
+            
+            // If the removed file was the current preview, clear preview
+            if (currentMergePreviewIndex === index) {
+                currentMergePreviewIndex = -1;
+                mergePreviewContainer.classList.add('hidden');
+                mergeNoPreview.classList.remove('hidden');
+                mergeThumbnailsContainer.classList.add('hidden');
+                mergeNoThumbnails.classList.remove('hidden');
+                mergePdfPreview.innerHTML = '';
+                mergeThumbnails.innerHTML = '';
+            } else if (currentMergePreviewIndex > index) {
+                currentMergePreviewIndex--;
+            }
+            
+            // Reload PDF docs
+            loadMergePdfDocs();
+            
+            // Update the list
+            updateMergeFilesList();
+        }
+        
+        // Merge PDF Button
+        mergePdfBtn.addEventListener('click', async () => {
+            if (mergePdfFiles.length < 2) return;
+            
+            // Show progress
+            mergeResult.classList.add('hidden');
+            mergeProgress.classList.remove('hidden');
+            mergeProgressText.textContent = '0%';
+            mergeProgressFill.style.width = '0%';
+            
+            try {
+                await mergePdfs();
+            } catch (error) {
+                console.error('Error merging PDFs:', error);
+                alert('合并PDF时出错');
+                mergeProgress.classList.add('hidden');
+            }
+        });
+        
+        // Merge PDFs using pdf-lib
+        async function mergePdfs() {
+            const mergedPdf = await PDFLib.PDFDocument.create();
+            const totalPages = mergePdfDocs.reduce((total, doc) => total + doc.getPageCount(), 0);
+            let processedPages = 0;
+            
+            for (const pdfDoc of mergePdfDocs) {
+                const pages = await mergedPdf.copyPages(pdfDoc, pdfDoc.getPageIndices());
+                pages.forEach(page => {
+                    mergedPdf.addPage(page);
+                    processedPages++;
+                    
+                    // Update progress
+                    const progress = processedPages / totalPages;
+                    updateMergeProgress(progress);
+                });
+            }
+            
+            // Save the merged PDF
+            mergedPdfBytes = await mergedPdf.save();
+            
+            // Create blob and update UI
+            const blob = new Blob([mergedPdfBytes], { type: 'application/pdf' });
+            mergeFileSize.textContent = formatFileSize(blob.size);
+            
+            // Hide progress and show result
+            setTimeout(() => {
+                mergeProgress.classList.add('hidden');
+                mergeResult.classList.remove('hidden');
+            }, 500);
+        }
+        
+        // Update Merge Progress
+        function updateMergeProgress(progress) {
+            const percentage = Math.round(progress * 100);
+            mergeProgressText.textContent = `${percentage}%`;
+            mergeProgressFill.style.width = `${percentage}%`;
+        }
+        
+        // Merge Download Button
+        mergeDownloadBtn.addEventListener('click', () => {
+            if (!mergedPdfBytes) return;
+            
+            const blob = new Blob([mergedPdfBytes], { type: 'application/pdf' });
+            saveAs(blob, 'merged.pdf');
+        });
+        
+        // Helper Functions
+        function readFileAsArrayBuffer(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(file);
+            });
+        }
+        
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+    </script>
+</body>
+</html>
